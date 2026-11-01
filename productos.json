@@ -1,0 +1,28 @@
+[
+  {
+    "id": 1,
+    "nombre": "labial rosa",
+    "precio": 8.5
+  },
+  {
+    "id": 2,
+    "nombre": "Rubor en crema",
+    "precio": 12
+  },
+  {
+    "id": 4,
+    "nombre": "Delineador negro",
+    "precio": 9,
+    "imagen": "1793502458094.png"
+  },
+  {
+    "id": 7,
+    "nombre": "Polvo compacto",
+    "precio": 19
+  },
+  {
+    "id": 99,
+    "nombre": "Producto de prueba",
+    "precio": 1
+  }
+]

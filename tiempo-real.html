@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario en tiempo real</title>
+</head>
+<body>
+    <h1>Inventario de Maquillaje</h1>
+    <h2>Comunicación en tiempo real con Socket.IO</h2>
+
+    <p id="estado">Esperando conexión...</p>
+    <p id="mensaje"></p>
+
+    <script src="http://localhost:3000/socket.io/socket.io.js"></script>
+
+    <script>
+        const socket = io('http://localhost:3000');
+
+        socket.on('connect', () => {
+            document.getElementById('estado').textContent =
+                'Conectado al servidor correctamente';
+        });
+
+        socket.on('mensaje', (datos) => {
+            document.getElementById('mensaje').textContent = datos;
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('estado').textContent =
+                'Desconectado del servidor';
+        });
+// NOTIFICACION DE NUEVOS PRODUCTOS
+        socket.on('productoAgregado', (producto) => {
+            document.getElementById('mensaje').textContent =
+        'Nuevo producto registrado: ' +
+        producto.nombre +
+        ' - Precio: $' + producto.precio;
+         });
+//NOTIFICACIÓN DE PRODUCTOS ACTUALIZADOS
+socket.on('productoActualizado', (producto) => {
+    document.getElementById('mensaje').textContent =
+        'Producto actualizado: ' +
+        producto.nombre +
+        ' - Nuevo precio: $' + producto.precio;
+});
+// NOTIFICACION DE PRODUCTOS ELIMINADOS
+socket.on('productoEliminado', (producto) => {
+    document.getElementById('mensaje').textContent =
+        'Producto eliminado: ' + producto.nombre;
+});
+    </script>
+</body>
+</html>

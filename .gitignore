@@ -1,0 +1,15 @@
+# Dependencias de Node.js
+node_modules/
+
+# Variables privadas
+.env
+.env.*
+
+# Archivos de registro
+*.log
+npm-debug.log*
+
+# Archivos temporales
+*.tmp
+.DS_Store
+Thumbs.db

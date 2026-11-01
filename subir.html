@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Subir imagen de maquillaje</title>
+</head>
+<body>
+    <h1>Subir imagen de producto</h1>
+
+    <form action="http://localhost:3000/productos/imagen"
+          method="POST"
+          enctype="multipart/form-data">
+
+        <label for="imagen">Selecciona una imagen:</label>
+        <input type="file" id="imagen" name="imagen"
+               accept=".jpg,.jpeg,.png" required>
+
+        <button type="submit">Subir imagen</button>
+    </form>
+</body>
+</html>
