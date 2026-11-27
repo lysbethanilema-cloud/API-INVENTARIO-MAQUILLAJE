@@ -1,118 +1,179 @@
 const express = require('express');
 const router = express.Router();
 const upload = require('../middlewares/upload');
-const {leerProductos, guardarProductos} = require('../services/productosService');
+const verificarApiKey = require('../middlewares/auth');
+const {
+    leerProductos,
+    buscarProducto,
+    crearProducto,
+    actualizarProducto,
+    eliminarProducto
+} = require('../services/productosService');
 // CONSULTA DE PRODUCTOS
-router.get('/', (req, res) => {res.json(leerProductos());});
-// CONSULTA DE PRODUCTOS DE ACUERDO A LA ID
-router.get('/:id', (req, res) => {const id = Number(req.params.id); const producto = leerProductos().find(p => p.id === id); if(!producto){return res.status(404).json({error:'Producto no encontrado'});} res.json(producto);});
-//REGISTRO DE NUEVOS PRODUCTOS
-router.post('/', (req, res) => {
-    const { id, nombre, precio } = req.body;
-    const productos = leerProductos();
-
-    // VALIDAR DATOS
-    if (!Number.isInteger(id) ||
-        typeof nombre !== 'string' ||
-        nombre.trim() === '' ||
-        typeof precio !== 'number' ||
-        !Number.isFinite(precio) ||
-        precio < 0) {
-        return res.status(400).json({
-            error: 'Datos de producto no validos'
+router.get('/', async (req, res) => {
+    try {
+        const productos = await leerProductos();
+        res.json(productos);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            error: 'Error al consultar productos'
         });
     }
-
-    // VERIFICAR SI EL ID YA EXISTE
-    if (productos.some(p => p.id === id)) {
-        return res.status(400).json({
-            error: 'El ID ya existe'
-        });
-    }
-
-    // CREAR NUEVO PRODUCTO
-    const nuevoProducto = {
-        id,
-        nombre: nombre.trim(),
-        precio
-    };
-
-    // GUARDAR PRODUCTO
-    productos.push(nuevoProducto);
-    guardarProductos(productos);
-
-    // NOTIFICACION EN TIEMPO REAL CON SOCKET.IO
-    const io = req.app.get('io');
-    io.emit('productoAgregado', nuevoProducto);
-
-    // RESPUESTA DEL SERVIDOR
-    res.status(201).json(nuevoProducto);
 });
-//ACTUALIZAR PRODUCTOS 
-router.put('/:id', (req, res) => {
-    const id = Number(req.params.id);
-    const productos = leerProductos();
-    const producto = productos.find(p => p.id === id);
+// CONSULTA DE PRODUCTOS DE ACUERDO A LA ID
+router.put('/:id', verificarApiKey, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const producto = await buscarProducto(id);
 
-    if (!producto) {
-        return res.status(404).json({
-            error: 'Producto no encontrado'
+        if (!producto) {
+            return res.status(404).json({
+                error: 'Producto no encontrado'
+            });
+        }
+
+        res.json(producto);
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            error: 'Error al consultar el producto'
         });
     }
+});
+// REGISTRO DE NUEVOS PRODUCTOS
+router.post('/', verificarApiKey, async (req, res) => {
+    try {
+        const { id, nombre, precio } = req.body;
 
-    const { nombre, precio } = req.body;
+        // VALIDAR DATOS
+        if (!Number.isInteger(id) ||
+            typeof nombre !== 'string' ||
+            nombre.trim() === '' ||
+            typeof precio !== 'number' ||
+            !Number.isFinite(precio) ||
+            precio < 0) {
 
-    if (typeof nombre !== 'string' ||
-        nombre.trim() === '' ||
-        typeof precio !== 'number' ||
-        !Number.isFinite(precio) ||
-        precio < 0) {
-        return res.status(400).json({
-            error: 'Datos de producto no validos'
+            return res.status(400).json({
+                error: 'Datos de producto no validos'
+            });
+        }
+
+        // REGISTRAR EN POSTGRESQL
+        const nuevoProducto = await crearProducto(
+            id, nombre.trim(), precio
+        );
+
+        // NOTIFICACION EN TIEMPO REAL
+        const io = req.app.get('io');
+        io.emit('productoAgregado', nuevoProducto);
+
+        res.status(201).json(nuevoProducto);
+
+    } catch (error) {
+        if (error.code === '23505') {
+            return res.status(400).json({
+                error: 'El ID ya existe'
+            });
+        }
+
+        console.error(error);
+        res.status(500).json({
+            error: 'Error al registrar producto'
         });
     }
+});
+//ACTUALIZAR PRODUCTOS
+router.put('/:id', async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { nombre, precio } = req.body;
 
-    producto.nombre = nombre.trim();
-    producto.precio = precio;
+        // VALIDAR DATOS
+        if (!Number.isInteger(id) ||
+            typeof nombre !== 'string' ||
+            nombre.trim() === '' ||
+            typeof precio !== 'number' ||
+            !Number.isFinite(precio) ||
+            precio < 0) {
 
-    guardarProductos(productos);
+            return res.status(400).json({
+                error: 'Datos de producto no validos'
+            });
+        }
 
-    // NOTIFICACION EN TIEMPO REAL
-    const io = req.app.get('io');
-    io.emit('productoActualizado', producto);
-    console.log('Notificacion PUT enviada:', producto);
+        // ACTUALIZAR EN POSTGRESQL
+        const producto = await actualizarProducto(
+            id, nombre.trim(), precio
+        );
 
-    res.json(producto);
+        if (!producto) {
+            return res.status(404).json({
+                error: 'Producto no encontrado'
+            });
+        }
+
+        // NOTIFICACION EN TIEMPO REAL
+        const io = req.app.get('io');
+        io.emit('productoActualizado', producto);
+
+        res.json(producto);
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            error: 'Error al actualizar producto'
+        });
+    }
 });
 //ELIMINAR PRODUCTOS
-router.delete('/:id', (req, res) => {
-    const id = Number(req.params.id);
-    const productos = leerProductos();
+router.delete('/:id', verificarApiKey, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
 
-    // BUSCAR PRODUCTO
-    const indice = productos.findIndex(p => p.id === id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({
+                error: 'ID no valido'
+            });
+        }
 
-    if (indice === -1) {
-        return res.status(404).json({
-            error: 'Producto no encontrado'
+        const producto = await eliminarProducto(id);
+
+        if (!producto) {
+            return res.status(404).json({
+                error: 'Producto no encontrado'
+            });
+        }
+
+        // NOTIFICACION EN TIEMPO REAL
+        const io = req.app.get('io');
+        io.emit('productoEliminado', producto);
+
+        res.json({
+            mensaje: 'Producto eliminado correctamente'
+        });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            error: 'Error al eliminar producto'
+        });
+    }
+});
+// SUBIDA DE IMAGENES
+router.post('/imagen', verificarApiKey, upload.single('imagen'), (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({
+            error: 'No se ha subido ninguna imagen'
         });
     }
 
-    // ELIMINAR PRODUCTO
-    const productoEliminado = productos.splice(indice, 1)[0];
-
-    // GUARDAR CAMBIOS
-    guardarProductos(productos);
-
-    // NOTIFICACION EN TIEMPO REAL
-    const io = req.app.get('io');
-    io.emit('productoEliminado', productoEliminado);
-
-    // RESPUESTA DEL SERVIDOR
     res.json({
-        mensaje: 'Producto eliminado correctamente'
+        mensaje: 'Imagen subida correctamente',
+        imagen: req.file.filename
     });
 });
-// SUBIR IMAGENES DE LOS PRODUCTOS
-router.post('/imagen', upload.single('imagen'), (req, res) => {if (!req.file) {return res.status(400).json({error: 'No se envio ninguna imagen'});}res.status(201).json({mensaje: 'Imagen subida correctamente', archivo: req.file.filename});});
+
 module.exports = router;
+

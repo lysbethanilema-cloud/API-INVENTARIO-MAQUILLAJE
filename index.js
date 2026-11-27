@@ -1,3 +1,5 @@
+require('dotenv').config();
+const cors = require('cors');
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -15,6 +17,7 @@ const productosRoutes = require('./routes/productos.Routes');
 
 // CONFIGURAR EXPRESS
 app.use(express.json());
+app.use(cors({origin: process.env.FRONTEND_URL || 'http://localhost:5173'}))
 
 // PERMITIR ACCESO A LAS IMAGENES
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -48,9 +51,10 @@ io.on('connection', (socket) => {
         console.log('Un cliente se ha desconectado');
     });
 });
-
+// VERIFICAR ESTADO DEL SERVIDOR
+app.get('/health', (req, res) => {res.status(200).json({ status: 'OK'})});
 // INICIAR SERVIDOR
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 server.listen(PORT, () => {
     console.log('Servidor funcionando en http://localhost:3000');
